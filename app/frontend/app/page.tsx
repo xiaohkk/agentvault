@@ -26,20 +26,27 @@ function LandingPage({ onLaunchDemo }: { onLaunchDemo: () => void }) {
         </div>
 
         <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.1]">
-          Budget control for
+          Your AI agent&apos;s money. On-chain.
           <br />
-          <span className="text-accent">autonomous agents</span>
+          <span className="text-accent">Under your control.</span>
         </h1>
 
         <p className="text-muted text-base sm:text-lg max-w-2xl leading-relaxed">
-          Give your AI agents a USDC treasury with per-task spending limits,
-          a kill switch, and on-chain receipts for every transaction.
+          AgentVault &mdash; a programmable treasury and kill switch for AI agents
+          on Solana. Set per-agent budget caps, get an on-chain receipt for every
+          payment, and revoke any agent&apos;s spending access instantly.
         </p>
 
         <div className="flex flex-col sm:flex-row items-center gap-3 mt-2">
           <button
             onClick={onLaunchDemo}
             className="bg-accent text-black font-semibold px-8 py-3 rounded-xl hover:bg-accent-dim transition-colors text-sm"
+          >
+            Try the Kill Switch &rarr;
+          </button>
+          <button
+            onClick={onLaunchDemo}
+            className="border border-border text-foreground font-medium px-8 py-3 rounded-xl hover:border-accent/40 hover:text-accent transition-colors text-sm"
           >
             Launch Dashboard
           </button>
@@ -251,6 +258,22 @@ $ agentvault kill -a 7nYBm2...
   );
 }
 
+function SolanaMark() {
+  return (
+    <svg width="16" height="13" viewBox="0 0 398 312" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Solana" role="img">
+      <defs>
+        <linearGradient id="sol" x1="360" y1="-30" x2="140" y2="380" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#00FFA3" />
+          <stop offset="1" stopColor="#DC1FFF" />
+        </linearGradient>
+      </defs>
+      <path fill="url(#sol)" d="M64 237a13 13 0 0 1 9-4h315c6 0 9 7 5 11l-62 62a13 13 0 0 1-9 4H7c-6 0-9-7-5-11l62-62Z" />
+      <path fill="url(#sol)" d="M64 6a13 13 0 0 1 9-4h315c6 0 9 7 5 11l-62 62a13 13 0 0 1-9 4H7c-6 0-9-7-5-11L64 6Z" />
+      <path fill="url(#sol)" d="M334 121a13 13 0 0 0-9-4H10c-6 0-9 7-5 11l62 62a13 13 0 0 0 9 4h315c6 0 9-7 5-11l-62-62Z" />
+    </svg>
+  );
+}
+
 function FeatureCard({ icon, title, desc }: { icon: string; title: string; desc: string }) {
   return (
     <div className="bg-surface border border-border rounded-2xl p-6 space-y-3 hover:border-accent/20 transition-colors">
@@ -319,25 +342,50 @@ function AppShell() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-border py-6 mt-auto">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-muted">
-          <span>AgentVault &mdash; Colosseum Frontier Hackathon 2026</span>
-          <div className="flex items-center gap-4">
-            <a
-              href="https://github.com/abhinav-nav/agentvault"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-foreground transition-colors"
-            >
-              GitHub &#8599;
-            </a>
+      <footer className="border-t border-border py-8 mt-auto">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col gap-4 text-xs text-muted">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <SolanaMark />
+              <span>Built on Solana &middot; Program deployed on devnet</span>
+            </div>
+            <div className="flex items-center gap-4">
+              <a
+                href="https://github.com/abhinav-nav/agentvault"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground transition-colors"
+              >
+                GitHub &#8599;
+              </a>
+              <a
+                href="/api/idl"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground transition-colors"
+              >
+                IDL &#8599;
+              </a>
+              <a
+                href={`https://explorer.solana.com/address/${PROGRAM_ID}?cluster=devnet`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground transition-colors"
+              >
+                Solana Explorer &#8599;
+              </a>
+            </div>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-border/50 pt-4">
+            <span>AgentVault &mdash; Colosseum Frontier Hackathon 2026</span>
             <a
               href={`https://explorer.solana.com/address/${PROGRAM_ID}?cluster=devnet`}
               target="_blank"
               rel="noopener noreferrer"
-              className="hover:text-foreground transition-colors"
+              className="font-mono text-[11px] hover:text-accent transition-colors break-all"
+              title="Devnet program ID"
             >
-              Solana Explorer &#8599;
+              Program: {PROGRAM_ID}
             </a>
           </div>
         </div>
