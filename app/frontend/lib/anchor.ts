@@ -10,7 +10,7 @@ import {
 } from "@solana/spl-token";
 import { PROGRAM_ID, USDC_MINT, findTeamPda, findVaultPda, findMemberPda, findMilestonePda, findReceiptPda } from "./program";
 import { SOLANA_RPC } from "./constants";
-import IDL_JSON from "./creatorpay.json";
+import IDL_JSON from "./agentvault.json";
 
 const IDL = IDL_JSON as Idl;
 
