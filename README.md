@@ -1,205 +1,233 @@
 # AgentVault
 
-**Treasury & budget protocol for autonomous AI agents on Solana.**
+**A programmable USDC treasury, per-agent budgets, and a kill switch for autonomous AI agents on Solana.**
 
-AI agents are going autonomous — browsing, coding, trading, paying for APIs. But there's no on-chain way to give an agent a budget with spending limits and get verifiable receipts.
+[![Program on Solana Explorer](https://img.shields.io/badge/Devnet%20Program-Solana%20Explorer-9945FF)](https://explorer.solana.com/address/8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo?cluster=devnet)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000)](https://frontend-two-ebon-49.vercel.app)
+[![Network](https://img.shields.io/badge/Network-Solana%20Devnet-14F195)](https://explorer.solana.com/address/8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo?cluster=devnet)
+[![License](https://img.shields.io/badge/License-MIT-blue)](#license)
 
-AgentVault is the missing layer between your AI agents and their money.
+AI agents are increasingly autonomous — they browse, code, trade, and pay for APIs. AgentVault is the layer that gives an organization control over the money behind those agents: fund a single on-chain USDC treasury, register each agent with a per-task spending rate and role, pay them with verifiable on-chain receipts, and revoke any agent's spending access instantly.
 
-## The Problem
+> **Status:** Live on Solana **devnet**. Deployed and demonstrable end-to-end.
 
-- **Pay.sh / x402** handles agent-to-API payments — but no budget limits, no treasury, no audit trail
-- **Solana Agent Kit** gives agents 60+ actions — but no spending controls, no multi-agent budget
-- **ElizaOS** is a great agent framework — but agents hold their own wallets with no org-level oversight
+---
 
-**Who controls how much an agent can spend? Who audits where the money went? Who can kill a rogue agent's access?**
+## Links
 
-## The Solution
+| | |
+|---|---|
+| **Devnet Program ID** | `8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo` |
+| **Solana Explorer** | https://explorer.solana.com/address/8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo?cluster=devnet |
+| **Live Demo** | https://frontend-two-ebon-49.vercel.app |
+| **IDL endpoint** | https://frontend-two-ebon-49.vercel.app/api/idl |
 
-AgentVault gives you:
+> The program is deployed on **devnet only**. There is no mainnet deployment.
 
-- **Agent Treasury** — USDC vault on Solana, fund it once, agents draw from it
-- **Per-Agent Budgets** — set max spend per task for each agent
-- **Kill Switch** — instantly revoke any agent's access to funds
-- **On-Chain Receipts** — every payment is a verifiable PDA (Program Derived Address)
-- **Connector System** — plug in ElizaOS, Solana Agent Kit, x402/Pay.sh, LangChain, or build your own
-- **CLI + SDK** — manage everything from terminal or code
+---
 
-## Architecture
+## What it is
 
+AgentVault is an Anchor program plus a TypeScript SDK and CLI for managing money on behalf of AI agents. An admin deploys a USDC vault, registers agents with a per-task spending rate and a role label, and pays them either directly (with a memo) or through a milestone approval flow. Every payment writes an on-chain `PaymentRecord` PDA — a verifiable receipt — and the admin can deactivate any agent at any time to block its future payouts.
+
+---
+
+## Features
+
+On-chain (Anchor program):
+
+- **USDC treasury vault** — a token account owned by the program (`create_team`, `fund_vault`). Funds are held by a PDA and only move via program instructions.
+- **Register agents with role + per-task rate** — up to 15 agents per vault, each with a role label and a `rate_per_delivery` (`add_member`).
+- **Direct pay with on-chain receipts** — pay an active agent directly from the vault with a memo; each payment creates a `PaymentRecord` PDA (`direct_pay`).
+- **Milestone-gated payments** — create a milestone, have the agent submit a deliverable proof URI, then approve-and-pay to release funds (`create_milestone`, `submit_deliverable`, `approve_and_pay`).
+- **Kill switch (per-agent)** — instantly revoke any agent's spending access. `deactivate_member` sets the agent to inactive, which blocks its future payouts while preserving its on-chain history. (This is a per-agent revocation — there is no global pause, whitelist, or on-chain time-lock.)
+
+Off-chain (SDK + CLI):
+
+- **TypeScript SDK** (`@agentvault/sdk`) wrapping the program via `@coral-xyz/anchor`.
+- **CLI** (`agentvault`) for creating/funding vaults, registering agents, paying, monitoring, and killing agents from the terminal.
+- **Connector framework** — real connector classes with `beforePay` / `afterPay` lifecycle hooks. Built-ins: ElizaOS, Solana Agent Kit, x402 / Pay.sh, LangChain (and Vercel AI SDK), Webhook, and Custom.
+
+---
+
+## Quickstart
+
+### SDK
+
+```bash
+npm install @agentvault/sdk @coral-xyz/anchor @solana/web3.js
 ```
-┌─────────────────────────────────────────────────┐
-│                  AgentVault                      │
-│                                                  │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐      │
-│  │ ElizaOS  │  │ Solana   │  │  x402 /  │ ...  │
-│  │ Plugin   │  │Agent Kit │  │  Pay.sh  │      │
-│  └────┬─────┘  └────┬─────┘  └────┬─────┘      │
-│       │              │              │             │
-│  ┌────▼──────────────▼──────────────▼──────┐    │
-│  │         Connector Registry               │    │
-│  │    (built-in + custom connectors)        │    │
-│  └────────────────┬─────────────────────────┘    │
-│                   │                              │
-│  ┌────────────────▼─────────────────────────┐    │
-│  │         AgentVault SDK / CLI             │    │
-│  │  createVault · registerAgent · pay       │    │
-│  │  killAgent · getReceipts · fundVault     │    │
-│  └────────────────┬─────────────────────────┘    │
-│                   │                              │
-│  ┌────────────────▼─────────────────────────┐    │
-│  │      Anchor Program (Solana Devnet)      │    │
-│  │                                          │    │
-│  │  Team PDA ──── Vault PDA (USDC)          │    │
-│  │     │                                    │    │
-│  │  Member PDAs (agents w/ budgets)         │    │
-│  │     │                                    │    │
-│  │  Milestone PDAs ── PaymentRecord PDAs    │    │
-│  └──────────────────────────────────────────┘    │
-└─────────────────────────────────────────────────┘
-```
 
-## Quick Start
+```typescript
+import { AgentVault, X402Connector, WebhookConnector } from "@agentvault/sdk";
+
+const vault = new AgentVault({
+  rpc: "https://api.devnet.solana.com",
+  wallet: "./deployer.json",
+});
+
+// Vault lifecycle
+await vault.createVault("My AI Swarm");
+await vault.registerAgent(agentPubkey, "Research Agent", 25_000_000); // rate in USDC base units (6 decimals)
+await vault.fundVault(1000_000_000); // 1000 USDC
+
+// Optional: add connectors that run on every payment
+vault.connectors.use(new X402Connector({ perRequestMax: 25, dailyCap: 100 }));
+vault.connectors.use(new WebhookConnector({ webhookUrl: "https://your-server.com/payments" }));
+
+// Pay an agent — connector hooks run, then the on-chain transfer + receipt
+const receipt = await vault.pay(agentPubkey, 25_000_000, "GPT-4o API batch");
+console.log(receipt.txSignature);
+
+// Check budget, list receipts, revoke access
+const budget = await vault.getAgentBudget(agentPubkey);
+const receipts = await vault.getReceipts();
+await vault.killAgent(agentPubkey); // kill switch — deactivates this agent
+```
 
 ### CLI
+
+The package installs an `agentvault` binary.
 
 ```bash
 npm install -g @agentvault/sdk
 
-# Initialize project
+# Initialize project config
 agentvault init --name "My AI Swarm"
 
-# Deploy vault on-chain
+# Deploy and fund a vault on devnet
 agentvault create-vault
+agentvault fund -a 1000
 
-# Register agents with per-task budgets
+# Register an agent with a per-task budget
 agentvault register -a <AGENT_PUBKEY> -r "Research Agent" -l 25
-agentvault register -a <AGENT_PUBKEY> -r "Code Gen Agent" -l 50
 
-# Fund vault with USDC
-agentvault fund -a 10000
-
-# Add connectors
-agentvault connector:add -i elizaos -c '{"agentId":"my-agent","maxPerTask":50}'
-agentvault connector:add -i x402 -c '{"dailyCap":100}'
-agentvault connector:add -i custom-bot -n "Trading Bot" -t custom -c '{"strategy":"conservative"}'
-
-# Pay an agent
-agentvault pay -a <AGENT_PUBKEY> -u 25 -m "GPT-4 API batch #47"
+# Pay an agent (writes an on-chain receipt)
+agentvault pay -a <AGENT_PUBKEY> -u 25 -m "GPT-4 API batch"
 
 # Monitor
 agentvault status
 agentvault receipts
 
-# Emergency: kill rogue agent
+# Kill switch — revoke a rogue agent's access
 agentvault kill -a <AGENT_PUBKEY>
 ```
 
-### SDK
+See [`packages/agentvault/README.md`](packages/agentvault/README.md) for full connector usage (ElizaOS plugin, Solana Agent Kit actions, LangChain tools, x402 `payAndFetch`, webhooks, and custom hooks).
 
-```typescript
-import { AgentVault, registerBuiltins } from "@agentvault/sdk";
+---
 
-const vault = new AgentVault({
-  rpc: "https://api.devnet.solana.com",
-  wallet: "./keypair.json",
-});
+## Architecture
 
-// Check agent budget
-const budget = await vault.getAgentBudget(agentPubkey);
-console.log(budget.remaining); // $450.00 USDC
-
-// Pay an agent
-const receipt = await vault.pay(agentPubkey, 25_000_000, "API batch");
-console.log(receipt.txSignature);
-
-// Connector system
-registerBuiltins(vault.connectors);
-vault.connectors.enable("elizaos", { agentId: "prod", maxPerTask: 50 });
-vault.connectors.enable("x402", { dailyCap: 100 });
-```
-
-## Tech Stack
-
-| Layer | Tech |
-|---|---|
-| Smart Contract | Anchor 0.31.1 (Rust) on Solana |
-| SDK | TypeScript, @coral-xyz/anchor |
-| CLI | Commander.js, Chalk |
-| Frontend | Next.js 16, Tailwind CSS |
-| Wallet | Phantom (browser), Keypair (CLI) |
-| Token | USDC (SPL Token) |
-
-## Program
-
-- **Program ID**: `8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo`
-- **Network**: Solana Devnet
-- **Instructions**: `create_team`, `add_member`, `fund_vault`, `create_milestone`, `submit_deliverable`, `approve_and_pay`, `direct_pay`, `deactivate_member`
-- **Accounts**: Team, Member, Milestone, PaymentRecord (all PDAs)
-
-## Project Structure
+Every payment made through the SDK flows through connector hooks before and after the on-chain transfer. Any connector can block a payment in `beforePay`.
 
 ```
-creatorpay/
-├── programs/creatorpay/src/lib.rs   # Anchor program (Rust)
-├── tests/creatorpay.ts              # 10 integration tests
-├── packages/agentvault/             # SDK + CLI (TypeScript)
-│   ├── src/vault.ts                 # AgentVault class
-│   ├── src/connectors.ts            # Connector registry
-│   ├── src/pda.ts                   # PDA helpers
-│   ├── src/types.ts                 # Type definitions
-│   └── bin/cli.js                   # CLI tool
-├── app/frontend/                    # Next.js dashboard
-│   ├── app/page.tsx                 # Landing + demo
-│   ├── app/components/              # Dashboard components
-│   └── lib/                         # Anchor client, mock data
-└── deployer.json                    # Deploy keypair
+  Agent calls vault.pay(wallet, amount, memo)
+          |
+          v
+  +-- beforePay() hooks -------------------------+
+  |  x402: check per-request + daily cap         |
+  |  ElizaOS: verify task authorization          |  <-- ANY connector
+  |  Custom: your own budget logic               |      can BLOCK
+  +----------------------------------------------+
+          |  all approved
+          v
+  +-- ON-CHAIN (Solana devnet) ------------------+
+  |  direct_pay instruction                       |
+  |  USDC transfer from vault PDA                 |
+  |  PaymentRecord PDA created (receipt)          |
+  +----------------------------------------------+
+          |  success
+          v
+  +-- afterPay() hooks --------------------------+
+  |  Webhook: POST to your URL                    |
+  |  Analytics: log to dashboard                  |
+  |  x402: update daily spend tracker             |
+  +----------------------------------------------+
 ```
 
-## Connectors (Real, Not Stubs)
+On-chain account model (all PDAs):
 
-Every connector is a real class with lifecycle hooks (`beforePay` → on-chain → `afterPay`). Any connector can block a payment.
+```
+Team ───── Vault (USDC token account, owned by the program)
+  │
+  ├── Member PDAs        (registered agents: role, rate, active flag, stats)
+  ├── Milestone PDAs     (deliverable-gated payments)
+  └── PaymentRecord PDAs (on-chain receipts: recipient, amount, memo, timestamp)
+```
+
+**Instructions:** `create_team`, `add_member`, `fund_vault`, `create_milestone`, `submit_deliverable`, `approve_and_pay`, `direct_pay`, `deactivate_member`.
+
+**Accounts:** `Team`, `Member`, `Milestone`, `PaymentRecord`.
+
+---
+
+## Connectors
+
+Each connector is a real class with `beforePay` / `afterPay` hooks that run on every `vault.pay()`. Connectors can block payments, enforce budgets, and fire notifications.
 
 | Built-in | Type | What it does |
 |---|---|---|
-| `ElizaOSConnector` | ai-framework | 3 actions: CHECK_BUDGET, VAULT_PAY, GET_RECEIPTS. Exports as ElizaOS plugin. |
-| `SolanaAgentKitConnector` | ai-framework | agentVaultPay() + checkVaultBudget() actions for SAK agents |
-| `X402Connector` | payment-rail | Budget-controlled API payments. Per-request max + daily cap enforcement. payAndFetch() wraps HTTP+pay |
-| `LangChainConnector` | ai-framework | Real tool with execute() for LangChain agents. Also exports Vercel AI SDK format. |
-| `WebhookConnector` | monitoring | POSTs JSON to your URL on every payment. Supports signing secrets + min amount filter |
-| `CustomConnector` | custom | Build your own with beforePay/afterPay hooks |
+| `ElizaOSConnector` | AI framework | Exposes `CHECK_BUDGET`, `VAULT_PAY`, `GET_RECEIPTS` actions; can register as an ElizaOS plugin. |
+| `SolanaAgentKitConnector` | AI framework | Provides `agentVaultPay` and `checkVaultBudget` actions for Solana Agent Kit agents. |
+| `X402Connector` | Payment rail | Budget-controlled API payments with per-request and daily-cap enforcement; `payAndFetch()` wraps HTTP + pay. |
+| `LangChainConnector` | AI framework | Exposes a callable tool for LangChain agents; also exports a Vercel AI SDK tool. |
+| `WebhookConnector` | Monitoring | POSTs JSON to your URL on every payment; supports a signing secret and minimum-amount filter. |
+| `CustomConnector` | Custom | Bring your own `beforePay` / `afterPay` logic. |
 
 ```typescript
-import { AgentVault, X402Connector, WebhookConnector, CustomConnector } from "@agentvault/sdk";
+import { AgentVault, CustomConnector } from "@agentvault/sdk";
 
 const vault = new AgentVault({ rpc: "https://api.devnet.solana.com", wallet: "./deployer.json" });
 
-// Budget-controlled API payments
-vault.connectors.use(new X402Connector({ perRequestMax: 25, dailyCap: 100 }));
-
-// Real-time webhook notifications
-vault.connectors.use(new WebhookConnector({ webhookUrl: "https://your-server.com/payments" }));
-
-// Custom budget logic
 vault.connectors.use(new CustomConnector("my-limiter", "Trade Limiter", {
   beforePay: async (agent, amount, memo) => {
     if (amount > 100_000_000) return { allow: false, reason: "Max $100" };
     return { allow: true };
   },
 }));
-
-// All connectors run automatically on every payment
-const receipt = await vault.pay(agentWallet, 25_000_000, "GPT-4o API batch");
 ```
 
-## Live Demo
+---
 
-**Frontend**: [https://frontend-two-ebon-49.vercel.app](https://frontend-two-ebon-49.vercel.app)
-**Program**: [View on Solana Explorer](https://explorer.solana.com/address/8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo?cluster=devnet)
+## Project structure
 
-## Built for Colosseum Frontier Hackathon 2026
+```
+agentvault/
+├── programs/agentvault/src/lib.rs   # Anchor program (Rust)
+├── tests/agentvault.ts              # Integration tests
+├── packages/agentvault/             # SDK + CLI (TypeScript, published as @agentvault/sdk)
+│   ├── src/index.ts                 # Public exports
+│   ├── src/vault.ts                 # AgentVault class
+│   ├── src/connectors.ts            # Connector registry + built-ins
+│   ├── src/pda.ts                   # PDA helpers
+│   ├── src/types.ts                 # Type definitions
+│   ├── src/idl.json                 # Program IDL
+│   └── bin/cli.js                   # CLI entrypoint (agentvault)
+└── app/frontend/                    # Next.js dashboard + live demo
+    ├── app/page.tsx                 # Landing + demo
+    ├── app/components/              # Dashboard components
+    └── lib/                         # Anchor client
+```
 
-AgentVault fills the gap in Solana's AI agent infrastructure — the budget control and audit layer that sits between autonomous agents and their treasury.
+---
+
+## Tech stack
+
+| Layer | Tech |
+|---|---|
+| Smart contract | Anchor 0.31.1 (Rust) on Solana |
+| SDK | TypeScript, `@coral-xyz/anchor`, `@solana/web3.js`, `@solana/spl-token` |
+| CLI | Commander.js, Chalk, Ora |
+| Frontend | Next.js, Tailwind CSS |
+| Wallet | Phantom (browser), keypair file (CLI) |
+| Token | USDC (SPL Token) |
+
+---
+
+## Status
+
+Live on **Solana devnet**. The program is deployed at `8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo`, the SDK and CLI are functional, and the [live demo](https://frontend-two-ebon-49.vercel.app) exercises the full flow (create vault, register agent, fund, pay, kill switch) against devnet. There is no mainnet deployment and no token.
 
 ## License
 
