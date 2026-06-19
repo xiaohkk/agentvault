@@ -1,12 +1,12 @@
 [package]
-name = "creatorpay"
+name = "agentvault"
 version = "0.1.0"
-description = "CreatorPay — Stablecoin payroll for creator businesses on Solana"
+description = "AgentVault — Treasury & budget protocol for AI agents on Solana"
 edition = "2021"
 
 [lib]
 crate-type = ["cdylib", "lib"]
-name = "creatorpay"
+name = "agentvault"
 
 [features]
 default = []

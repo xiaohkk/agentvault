@@ -17,7 +17,7 @@ declare_id!("8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo");
 ///   - Milestone PDAs enable deliverable-gated payments
 
 #[program]
-pub mod creatorpay {
+pub mod agentvault {
     use super::*;
 
     /// Initialize a vault. The caller becomes the vault authority.
@@ -26,7 +26,7 @@ pub mod creatorpay {
         ctx: Context<CreateTeam>,
         team_name: String,
     ) -> Result<()> {
-        require!(team_name.len() <= 64, CreatorPayError::NameTooLong);
+        require!(team_name.len() <= 64, AgentVaultError::NameTooLong);
 
         let team = &mut ctx.accounts.team;
         team.authority = ctx.accounts.creator.key();
@@ -52,9 +52,9 @@ pub mod creatorpay {
         role: String,
         rate_per_delivery: u64,
     ) -> Result<()> {
-        require!(role.len() <= 32, CreatorPayError::RoleTooLong);
+        require!(role.len() <= 32, AgentVaultError::RoleTooLong);
         let team = &ctx.accounts.team;
-        require!(team.member_count < 15, CreatorPayError::TeamFull);
+        require!(team.member_count < 15, AgentVaultError::TeamFull);
 
         let member = &mut ctx.accounts.member;
         member.team = ctx.accounts.team.key();
@@ -76,7 +76,7 @@ pub mod creatorpay {
 
     /// Fund the agent vault treasury with USDC.
     pub fn fund_vault(ctx: Context<FundVault>, amount: u64) -> Result<()> {
-        require!(amount > 0, CreatorPayError::ZeroAmount);
+        require!(amount > 0, AgentVaultError::ZeroAmount);
 
         let transfer_ctx = CpiContext::new(
             ctx.accounts.token_program.to_account_info(),
@@ -100,8 +100,8 @@ pub mod creatorpay {
         amount: u64,
         deadline: i64,
     ) -> Result<()> {
-        require!(description.len() <= 128, CreatorPayError::DescriptionTooLong);
-        require!(amount > 0, CreatorPayError::ZeroAmount);
+        require!(description.len() <= 128, AgentVaultError::DescriptionTooLong);
+        require!(amount > 0, AgentVaultError::ZeroAmount);
 
         let milestone = &mut ctx.accounts.milestone;
         milestone.team = ctx.accounts.team.key();
@@ -123,12 +123,12 @@ pub mod creatorpay {
         ctx: Context<SubmitDeliverable>,
         proof_uri: String,
     ) -> Result<()> {
-        require!(proof_uri.len() <= 256, CreatorPayError::ProofTooLong);
+        require!(proof_uri.len() <= 256, AgentVaultError::ProofTooLong);
 
         let milestone = &mut ctx.accounts.milestone;
         require!(
             milestone.status == MilestoneStatus::Pending,
-            CreatorPayError::MilestoneNotPending
+            AgentVaultError::MilestoneNotPending
         );
 
         milestone.status = MilestoneStatus::Submitted;
@@ -144,7 +144,7 @@ pub mod creatorpay {
         let milestone = &mut ctx.accounts.milestone;
         require!(
             milestone.status == MilestoneStatus::Submitted,
-            CreatorPayError::MilestoneNotSubmitted
+            AgentVaultError::MilestoneNotSubmitted
         );
 
         let amount = milestone.amount;
@@ -204,8 +204,8 @@ pub mod creatorpay {
     /// Direct payment without a milestone (for API calls, task payments, etc.).
     /// Vault admin pays an agent directly from the vault.
     pub fn direct_pay(ctx: Context<DirectPay>, amount: u64, memo: String) -> Result<()> {
-        require!(amount > 0, CreatorPayError::ZeroAmount);
-        require!(memo.len() <= 128, CreatorPayError::DescriptionTooLong);
+        require!(amount > 0, AgentVaultError::ZeroAmount);
+        require!(memo.len() <= 128, AgentVaultError::DescriptionTooLong);
 
         let team_key = ctx.accounts.team.key();
         let seeds = &[
@@ -373,7 +373,7 @@ pub struct AddMember<'info> {
 
     #[account(
         mut,
-        has_one = authority @ CreatorPayError::Unauthorized,
+        has_one = authority @ AgentVaultError::Unauthorized,
         seeds = [b"team", creator.key().as_ref()],
         bump = team.bump,
     )]
@@ -400,7 +400,7 @@ pub struct FundVault<'info> {
     pub creator: Signer<'info>,
 
     #[account(
-        has_one = authority @ CreatorPayError::Unauthorized,
+        has_one = authority @ AgentVaultError::Unauthorized,
         seeds = [b"team", creator.key().as_ref()],
         bump = team.bump,
     )]
@@ -435,15 +435,15 @@ pub struct CreateMilestone<'info> {
     pub creator: Signer<'info>,
 
     #[account(
-        has_one = authority @ CreatorPayError::Unauthorized,
+        has_one = authority @ AgentVaultError::Unauthorized,
         seeds = [b"team", creator.key().as_ref()],
         bump = team.bump,
     )]
     pub team: Account<'info, Team>,
 
     #[account(
-        constraint = member.team == team.key() @ CreatorPayError::MemberNotInTeam,
-        constraint = member.is_active @ CreatorPayError::MemberInactive,
+        constraint = member.team == team.key() @ AgentVaultError::MemberNotInTeam,
+        constraint = member.is_active @ AgentVaultError::MemberInactive,
     )]
     pub member: Account<'info, Member>,
 
@@ -472,13 +472,13 @@ pub struct SubmitDeliverable<'info> {
     pub contributor: Signer<'info>,
 
     #[account(
-        constraint = member.wallet == contributor.key() @ CreatorPayError::Unauthorized,
+        constraint = member.wallet == contributor.key() @ AgentVaultError::Unauthorized,
     )]
     pub member: Account<'info, Member>,
 
     #[account(
         mut,
-        constraint = milestone.member == member.key() @ CreatorPayError::MilestoneMismatch,
+        constraint = milestone.member == member.key() @ AgentVaultError::MilestoneMismatch,
     )]
     pub milestone: Account<'info, Milestone>,
 }
@@ -490,7 +490,7 @@ pub struct ApproveAndPay<'info> {
 
     #[account(
         mut,
-        has_one = authority @ CreatorPayError::Unauthorized,
+        has_one = authority @ AgentVaultError::Unauthorized,
         seeds = [b"team", creator.key().as_ref()],
         bump = team.bump,
     )]
@@ -498,14 +498,14 @@ pub struct ApproveAndPay<'info> {
 
     #[account(
         mut,
-        constraint = member.team == team.key() @ CreatorPayError::MemberNotInTeam,
+        constraint = member.team == team.key() @ AgentVaultError::MemberNotInTeam,
     )]
     pub member: Account<'info, Member>,
 
     #[account(
         mut,
-        constraint = milestone.team == team.key() @ CreatorPayError::MilestoneMismatch,
-        constraint = milestone.member == member.key() @ CreatorPayError::MilestoneMismatch,
+        constraint = milestone.team == team.key() @ AgentVaultError::MilestoneMismatch,
+        constraint = milestone.member == member.key() @ AgentVaultError::MilestoneMismatch,
     )]
     pub milestone: Account<'info, Milestone>,
 
@@ -553,7 +553,7 @@ pub struct DirectPay<'info> {
 
     #[account(
         mut,
-        has_one = authority @ CreatorPayError::Unauthorized,
+        has_one = authority @ AgentVaultError::Unauthorized,
         seeds = [b"team", creator.key().as_ref()],
         bump = team.bump,
     )]
@@ -561,8 +561,8 @@ pub struct DirectPay<'info> {
 
     #[account(
         mut,
-        constraint = member.team == team.key() @ CreatorPayError::MemberNotInTeam,
-        constraint = member.is_active @ CreatorPayError::MemberInactive,
+        constraint = member.team == team.key() @ AgentVaultError::MemberNotInTeam,
+        constraint = member.is_active @ AgentVaultError::MemberInactive,
     )]
     pub member: Account<'info, Member>,
 
@@ -606,7 +606,7 @@ pub struct DeactivateMember<'info> {
     pub creator: Signer<'info>,
 
     #[account(
-        has_one = authority @ CreatorPayError::Unauthorized,
+        has_one = authority @ AgentVaultError::Unauthorized,
         seeds = [b"team", creator.key().as_ref()],
         bump = team.bump,
     )]
@@ -614,7 +614,7 @@ pub struct DeactivateMember<'info> {
 
     #[account(
         mut,
-        constraint = member.team == team.key() @ CreatorPayError::MemberNotInTeam,
+        constraint = member.team == team.key() @ AgentVaultError::MemberNotInTeam,
     )]
     pub member: Account<'info, Member>,
 
@@ -625,7 +625,7 @@ pub struct DeactivateMember<'info> {
 // ── Errors ──────────────────────────────────────────────────────────────
 
 #[error_code]
-pub enum CreatorPayError {
+pub enum AgentVaultError {
     #[msg("Unauthorized")]
     Unauthorized,
     #[msg("Team name exceeds 64 characters")]

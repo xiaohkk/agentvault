@@ -6,10 +6,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-creatorpay = "8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo"
+agentvault = "8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo"
 
 [programs.devnet]
-creatorpay = "8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo"
+agentvault = "8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo"
 
 [registry]
 url = "https://api.apr.dev"

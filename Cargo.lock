@@ -577,7 +577,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "creatorpay"
+name = "agentvault"
 version = "0.1.0"
 dependencies = [
  "anchor-lang",

@@ -1,6 +1,6 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
-import { Creatorpay } from "../target/types/creatorpay";
+import { Agentvault } from "../target/types/agentvault";
 import {
   createMint,
   createAccount,
@@ -10,10 +10,10 @@ import {
 } from "@solana/spl-token";
 import { assert } from "chai";
 
-describe("creatorpay", () => {
+describe("agentvault", () => {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
-  const program = anchor.workspace.creatorpay as Program<Creatorpay>;
+  const program = anchor.workspace.agentvault as Program<Agentvault>;
 
   const creator = provider.wallet;
 
