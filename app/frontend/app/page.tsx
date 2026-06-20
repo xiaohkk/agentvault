@@ -1,403 +1,270 @@
 "use client";
 
-import { useState } from "react";
-import { WalletProvider, useWallet } from "./components/WalletProvider";
-import ConnectButton from "./components/ConnectButton";
-import DemoDashboard from "./components/DemoDashboard";
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import LiveStat from "@/app/components/LiveStat";
+import Reveal from "@/app/components/Reveal";
+import { getProtocolData, type ProtocolStats } from "@/lib/chain";
+import { formatUsdc } from "@/lib/format";
+import { LINKS, PROGRAM_ID, explorerAddress } from "@/lib/config";
 
-const PROGRAM_ID = "8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo";
+// WebGL hero accent — client-only, so it never runs during SSR/prerender.
+const HeroCanvas = dynamic(() => import("@/app/components/HeroCanvas"), {
+  ssr: false,
+});
 
-const DEVNET_TXS = [
-  { label: "Vault Created", tx: "4moZJ3iiiBE6h12wXSBqUh12m3AVz1sCbUgW9t41CLw4AN4FqibDPgGoeTRWpi6LxwG1pezkdFkXubEpLGM3joYU" },
-  { label: "Agent Registered", tx: "51BVd89Rx2RJ5bh7SrF2Y7kkH5CpQx4WXiW3BhSJm65FkrfvZ6p4sVm1pQ6gxT1TsVAQsQq16kucFZi2nXgVhC5" },
-  { label: "Vault Funded ($10,000 USDC)", tx: "447VF1BLWu6Twb2zdLDFnm6nzWN9d7RWp3jrNjhc5Yj6K5XVQV1TgP1hqaFxNBxPKHa2kxjZCZYfmchsWvqJzC" },
-  { label: "Agent Payment ($15 USDC)", tx: "4XbQWg7oVTjqtkRLYajFyubMNKz7sM5Jqm96saevjVdxvcxsdxk8yZsSmhFmJtLdp33fsDwWgdCQDX7EM1zsFeSu" },
-  { label: "Kill Switch Activated", tx: "2cX9ZtuvD23P8CUJPbiY8JTurx1QKkyBULmA4GKigoyBjKQKvvoocAyrUNDsbmpviRD1KSBBBfEYx5w92ENuVpuj" },
+const EMPTY_STATS: ProtocolStats = {
+  totalVaults: 0,
+  totalAgents: 0,
+  totalPayments: 0,
+  totalUsdcFlowedRaw: 0,
+  avgPaymentRaw: 0,
+  killSwitches: 0,
+};
+
+const FEATURES = [
+  {
+    icon: "🏦",
+    title: "Agent Treasury",
+    desc: "A USDC vault on Solana. Fund it once, and your agents draw from it — no private keys handed to autonomous code, no surprise wallets to top up.",
+  },
+  {
+    icon: "💸",
+    title: "Per-Agent Budgets",
+    desc: "Each agent gets a per-task spending limit that is checked before every payment. An agent simply cannot spend more than the cap you set for it.",
+  },
+  {
+    icon: "🛑",
+    title: "Kill Switch + On-Chain Receipts",
+    desc: "Instantly revoke any single agent's spending access with deactivate. Every payment writes a verifiable PaymentRecord PDA — a permanent on-chain receipt.",
+  },
 ];
 
-function LandingPage({ onLaunchDemo }: { onLaunchDemo: () => void }) {
+const STEPS = [
+  {
+    num: "01",
+    title: "Fund Vault",
+    desc: "Deposit USDC into a vault PDA you own. One vault can back many agents.",
+  },
+  {
+    num: "02",
+    title: "Register Agents",
+    desc: "Add each agent with a per-task budget cap and a role. You stay the authority.",
+  },
+  {
+    num: "03",
+    title: "Agents Pay On-Chain",
+    desc: "Agents draw from the vault within their cap. Each payment is a real Solana transaction.",
+  },
+  {
+    num: "04",
+    title: "Audit Every Receipt",
+    desc: "Every payment leaves a PaymentRecord PDA you can verify on Solana Explorer.",
+  },
+];
+
+export default function Home() {
+  const [stats, setStats] = useState<ProtocolStats>(EMPTY_STATS);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await getProtocolData();
+        if (!cancelled) setStats(data.stats);
+      } catch {
+        // A fresh deployment may have no data yet — zeros are a valid
+        // empty state, not an error worth shouting about.
+        if (!cancelled) setStats(EMPTY_STATS);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   return (
-    <div className="space-y-24 pb-20 animate-fade-in">
+    <div className="animate-fade-in bg-background text-foreground">
       {/* Hero */}
-      <section className="flex flex-col items-center text-center pt-12 sm:pt-20 gap-6">
+      <section className="relative overflow-hidden max-w-6xl mx-auto px-4 sm:px-6 pt-16 sm:pt-24 pb-12">
+        <div className="pointer-events-none absolute inset-0 opacity-70 [mask-image:radial-gradient(circle_at_50%_38%,black,transparent_72%)]">
+          <HeroCanvas />
+        </div>
+        <div className="relative z-10 flex flex-col items-center text-center gap-6">
         <div className="inline-flex items-center gap-2 bg-accent/10 text-accent text-xs font-medium px-4 py-1.5 rounded-full border border-accent/20">
           <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-          Live on Solana Devnet
+          Live on Solana
         </div>
 
         <h1 className="text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.1]">
-          Your AI agent&apos;s money. On-chain.
+          Treasuries for AI agents,
           <br />
-          <span className="text-accent">Under your control.</span>
+          <span className="text-accent">with a kill switch.</span>
         </h1>
 
-        <p className="text-muted text-base sm:text-lg max-w-2xl leading-relaxed">
-          AgentVault &mdash; a programmable treasury and kill switch for AI agents
-          on Solana. Set per-agent budget caps, get an on-chain receipt for every
-          payment, and revoke any agent&apos;s spending access instantly.
+        <p className="text-lg sm:text-2xl font-medium max-w-2xl">
+          The kill switch layer for autonomous AI agents on Solana.
+        </p>
+
+        <p className="text-muted text-sm sm:text-base max-w-2xl leading-relaxed">
+          Give your AI agents a USDC treasury with per-agent budget caps, an
+          instant kill switch, and an on-chain receipt for every payment.
         </p>
 
         <div className="flex flex-col sm:flex-row items-center gap-3 mt-2">
-          <button
-            onClick={onLaunchDemo}
+          <Link
+            href="/dashboard"
             className="bg-accent text-black font-semibold px-8 py-3 rounded-xl hover:bg-accent-dim transition-colors text-sm"
           >
-            Try the Kill Switch &rarr;
-          </button>
-          <button
-            onClick={onLaunchDemo}
-            className="border border-border text-foreground font-medium px-8 py-3 rounded-xl hover:border-accent/40 hover:text-accent transition-colors text-sm"
-          >
-            Launch Dashboard
-          </button>
+            Launch App
+          </Link>
           <a
-            href={`https://github.com/abhinav-nav/agentvault`}
+            href={LINKS.docs}
             target="_blank"
             rel="noopener noreferrer"
             className="border border-border text-foreground font-medium px-8 py-3 rounded-xl hover:border-accent/40 hover:text-accent transition-colors text-sm"
           >
-            View on GitHub
+            Read Docs
           </a>
         </div>
+        </div>
+      </section>
 
-        {/* Terminal preview */}
-        <div className="w-full max-w-2xl mt-8">
-          <div className="bg-[#0d0d0d] border border-border rounded-xl overflow-hidden shadow-2xl">
-            <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border">
-              <div className="flex gap-1.5">
-                <div className="w-3 h-3 rounded-full bg-[#ff5f57]" />
-                <div className="w-3 h-3 rounded-full bg-[#febc2e]" />
-                <div className="w-3 h-3 rounded-full bg-[#28c840]" />
+      {/* Live stat bar */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-20">
+        <div
+          className={`bg-surface border border-border rounded-2xl grid grid-cols-2 lg:grid-cols-4 divide-y divide-x divide-border overflow-hidden transition-opacity ${
+            loading ? "opacity-60" : "opacity-100"
+          }`}
+        >
+          <StatCell label="Vaults Deployed">
+            <LiveStat
+              value={stats.totalVaults}
+              className="font-mono text-3xl sm:text-4xl font-bold text-accent"
+            />
+          </StatCell>
+          <StatCell label="USDC Flowed">
+            <LiveStat
+              value={stats.totalUsdcFlowedRaw}
+              format={(n) => formatUsdc(Math.round(n))}
+              className="font-mono text-3xl sm:text-4xl font-bold text-accent"
+            />
+          </StatCell>
+          <StatCell label="Agents Registered">
+            <LiveStat
+              value={stats.totalAgents}
+              className="font-mono text-3xl sm:text-4xl font-bold text-accent"
+            />
+          </StatCell>
+          <StatCell label="Payments Made">
+            <LiveStat
+              value={stats.totalPayments}
+              className="font-mono text-3xl sm:text-4xl font-bold text-accent"
+            />
+          </StatCell>
+        </div>
+      </section>
+
+      {/* Feature blocks */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-20">
+        <Reveal>
+          <h2 className="text-2xl sm:text-3xl font-bold text-center mb-12">
+            Spending controls that live on-chain
+          </h2>
+        </Reveal>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {FEATURES.map((f) => (
+            <div
+              key={f.title}
+              className="bg-surface border border-border rounded-2xl p-6 space-y-3 hover:border-accent/30 transition-colors"
+            >
+              <div className="text-3xl" aria-hidden>
+                {f.icon}
               </div>
-              <span className="text-[10px] text-muted ml-2 font-mono">agentvault</span>
+              <h3 className="font-semibold text-lg">{f.title}</h3>
+              <p className="text-sm text-muted leading-relaxed">{f.desc}</p>
             </div>
-            <pre className="p-4 text-xs sm:text-sm font-mono leading-relaxed overflow-x-auto" style={{ color: "#a6e3a1" }}>
-{`$ agentvault create-vault --name "AI Swarm Alpha"
-  Vault created on Solana devnet
-
-$ agentvault register -r "Research Agent" -l 50
-  Agent registered with $50/task budget
-
-$ agentvault fund -a 10000
-  Deposited $10,000.00 USDC into vault
-
-$ agentvault pay -u 25 -m "GPT-4o API batch"
-  Payment sent. TX: 4XbQWg...sFeSu
-  On-chain receipt: DEBc2T...Qt7V
-
-$ agentvault kill -a 7nYBm2...
-  Agent deactivated. Access revoked.`}
-            </pre>
-          </div>
+          ))}
         </div>
       </section>
 
       {/* How it works */}
-      <section className="max-w-5xl mx-auto">
-        <h2 className="text-2xl sm:text-3xl font-bold text-center mb-12">How it works</h2>
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-20">
+        <h2 className="text-2xl sm:text-3xl font-bold text-center mb-12">
+          How it works
+        </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {[
-            { num: "01", title: "Create Vault", desc: "Deploy a USDC treasury on Solana. One vault, multiple agents.", icon: "vault" },
-            { num: "02", title: "Register Agents", desc: "Add agent wallets with per-task spending limits and roles.", icon: "agent" },
-            { num: "03", title: "Connect", desc: "Plug in ElizaOS, Agent Kit, x402, LangChain, or your own connector.", icon: "plug" },
-            { num: "04", title: "Monitor", desc: "Track spending, approve milestones, kill rogue agents instantly.", icon: "shield" },
-          ].map((step) => (
-            <div key={step.num} className="group relative bg-surface border border-border rounded-2xl p-6 hover:border-accent/30 transition-all">
-              <div className="text-accent/30 text-5xl font-bold absolute top-4 right-5 group-hover:text-accent/50 transition-colors">
+          {STEPS.map((step) => (
+            <div
+              key={step.num}
+              className="group relative bg-surface border border-border rounded-2xl p-6 hover:border-accent/30 transition-colors"
+            >
+              <div className="text-accent/30 text-5xl font-bold absolute top-4 right-5 group-hover:text-accent/50 transition-colors font-mono">
                 {step.num}
               </div>
               <div className="mt-8 space-y-2">
                 <h3 className="font-semibold text-lg">{step.title}</h3>
-                <p className="text-sm text-muted leading-relaxed">{step.desc}</p>
+                <p className="text-sm text-muted leading-relaxed">
+                  {step.desc}
+                </p>
               </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Architecture */}
-      <section className="max-w-4xl mx-auto">
-        <h2 className="text-2xl sm:text-3xl font-bold text-center mb-4">Architecture</h2>
-        <p className="text-muted text-center text-sm mb-8">Every payment runs through connector hooks before hitting the chain</p>
-        <div className="bg-[#0d0d0d] border border-border rounded-2xl p-6 sm:p-8 overflow-x-auto">
-          <pre className="text-xs sm:text-sm font-mono leading-relaxed whitespace-pre" style={{ color: "#a6e3a1" }}>
-{`  Agent calls vault.pay(wallet, amount, memo)
-          |
-          v
-  +-- beforePay() hooks -------------------------+
-  |  x402: check per-request + daily cap         |
-  |  ElizaOS: verify task authorization           |  <-- ANY connector
-  |  Custom: your own budget logic                |      can BLOCK
-  +----------------------------------------------+
-          |  all approved
-          v
-  +-- ON-CHAIN (Solana) -------------------------+
-  |  directPay instruction                        |
-  |  USDC transfer from vault PDA                 |
-  |  PaymentRecord PDA created (receipt)          |
-  +----------------------------------------------+
-          |  success
-          v
-  +-- afterPay() hooks --------------------------+
-  |  Webhook: POST to your URL                    |
-  |  Analytics: log to dashboard                  |
-  |  x402: update daily spend tracker             |
-  +----------------------------------------------+`}
-          </pre>
+      {/* Token */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 pb-24">
+        <div className="bg-surface-2 border border-border rounded-2xl p-8 sm:p-10 max-w-3xl mx-auto text-center space-y-5">
+          <h2 className="text-2xl sm:text-3xl font-bold">
+            <span className="text-accent">$VAULT</span>
+          </h2>
+          <p className="text-muted text-sm sm:text-base leading-relaxed max-w-2xl mx-auto">
+            $VAULT is the community token for AgentVault on pump.fun. Vaults are
+            funded in USDC, so you don&apos;t need $VAULT to use the protocol —
+            it&apos;s how the community backs the project as it grows. Value
+            accrual — fee capture, buyback &amp; burn, and staking rewards — is
+            on the roadmap and coming soon, shipping as auditable on-chain code.
+          </p>
+          <Link
+            href="/token"
+            className="inline-block text-sm text-accent hover:underline font-medium"
+          >
+            View Token →
+          </Link>
         </div>
-      </section>
 
-      {/* Features grid */}
-      <section className="max-w-5xl mx-auto">
-        <h2 className="text-2xl sm:text-3xl font-bold text-center mb-12">Built for agent developers</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          <FeatureCard
-            icon="&#x1F3E6;"
-            title="USDC Treasury"
-            desc="Deploy a vault on Solana. Fund it once, agents draw from it. Full SPL token support."
-          />
-          <FeatureCard
-            icon="&#x1F4B0;"
-            title="Per-Agent Budgets"
-            desc="Set max spend per task for each agent. Connector hooks enforce limits before every payment."
-          />
-          <FeatureCard
-            icon="&#x1F6E1;"
-            title="Kill Switch"
-            desc="One call to deactivate any agent. Instant revocation. Payment history preserved on-chain."
-          />
-          <FeatureCard
-            icon="&#x1F4CB;"
-            title="On-Chain Receipts"
-            desc="Every payment creates a PDA receipt. Verifiable audit trail on Solana Explorer."
-          />
-          <FeatureCard
-            icon="&#x1F50C;"
-            title="6 Real Connectors"
-            desc="ElizaOS, Solana Agent Kit, x402/Pay.sh, LangChain, Webhook, and Custom. Not stubs."
-          />
-          <FeatureCard
-            icon="&#x2318;"
-            title="SDK + CLI"
-            desc="TypeScript SDK with Anchor integration. 12 CLI commands. npm install and go."
-          />
-        </div>
-      </section>
-
-      {/* Connectors */}
-      <section className="max-w-5xl mx-auto">
-        <h2 className="text-2xl sm:text-3xl font-bold text-center mb-4">Works with everything</h2>
-        <p className="text-muted text-center text-sm mb-10">Real connector classes with beforePay/afterPay lifecycle hooks</p>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-          {[
-            { name: "ElizaOS", type: "AI Framework", color: "text-blue-400" },
-            { name: "Agent Kit", type: "AI Framework", color: "text-purple-400" },
-            { name: "x402 / Pay.sh", type: "Payment Rail", color: "text-amber-400" },
-            { name: "LangChain", type: "AI Framework", color: "text-green-400" },
-            { name: "Webhook", type: "Monitoring", color: "text-red-400" },
-            { name: "Custom", type: "Build Your Own", color: "text-accent" },
-          ].map((c) => (
-            <div key={c.name} className="bg-surface border border-border rounded-xl p-4 text-center hover:border-accent/30 transition-colors">
-              <p className="font-medium text-sm">{c.name}</p>
-              <p className={`text-[10px] mt-1 ${c.color}`}>{c.type}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Live Devnet Proof */}
-      <section className="max-w-3xl mx-auto">
-        <h2 className="text-2xl sm:text-3xl font-bold text-center mb-4">Verified on Solana</h2>
-        <p className="text-muted text-center text-sm mb-8">Every transaction below is live on devnet. Click to verify.</p>
-        <div className="bg-surface border border-border rounded-2xl divide-y divide-border overflow-hidden">
-          {DEVNET_TXS.map((item) => (
-            <a
-              key={item.label}
-              href={`https://explorer.solana.com/tx/${item.tx}?cluster=devnet`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center justify-between py-3 px-5 hover:bg-surface-2 transition-colors group"
-            >
-              <span className="text-sm text-foreground">{item.label}</span>
-              <span className="text-xs text-accent font-mono group-hover:underline">
-                {item.tx.slice(0, 8)}...{item.tx.slice(-4)} &#8599;
-              </span>
-            </a>
-          ))}
-        </div>
-        <div className="text-center mt-4">
+        <p className="text-center text-xs text-muted font-mono mt-8 break-all">
+          Program:{" "}
           <a
-            href={`https://explorer.solana.com/address/${PROGRAM_ID}?cluster=devnet`}
+            href={explorerAddress(PROGRAM_ID.toBase58())}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-sm text-accent hover:underline"
+            className="hover:text-accent transition-colors"
           >
-            View Program on Solana Explorer &#8599;
+            {PROGRAM_ID.toBase58()}
           </a>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="text-center space-y-6">
-        <h2 className="text-2xl sm:text-3xl font-bold">Ready to control your agent spend?</h2>
-        <p className="text-muted max-w-lg mx-auto text-sm">
-          Connect your Phantom wallet to create a real vault on devnet,
-          or explore the interactive demo dashboard.
         </p>
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-          <ConnectButton />
-          <button
-            onClick={onLaunchDemo}
-            className="border border-accent/30 text-accent font-medium px-6 py-2.5 rounded-xl hover:bg-accent/10 transition-colors text-sm"
-          >
-            Try Demo Dashboard
-          </button>
-        </div>
       </section>
     </div>
   );
 }
 
-function SolanaMark() {
+function StatCell({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
-    <svg width="16" height="13" viewBox="0 0 398 312" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Solana" role="img">
-      <defs>
-        <linearGradient id="sol" x1="360" y1="-30" x2="140" y2="380" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#00FFA3" />
-          <stop offset="1" stopColor="#DC1FFF" />
-        </linearGradient>
-      </defs>
-      <path fill="url(#sol)" d="M64 237a13 13 0 0 1 9-4h315c6 0 9 7 5 11l-62 62a13 13 0 0 1-9 4H7c-6 0-9-7-5-11l62-62Z" />
-      <path fill="url(#sol)" d="M64 6a13 13 0 0 1 9-4h315c6 0 9 7 5 11l-62 62a13 13 0 0 1-9 4H7c-6 0-9-7-5-11L64 6Z" />
-      <path fill="url(#sol)" d="M334 121a13 13 0 0 0-9-4H10c-6 0-9 7-5 11l62 62a13 13 0 0 0 9 4h315c6 0 9-7 5-11l-62-62Z" />
-    </svg>
-  );
-}
-
-function FeatureCard({ icon, title, desc }: { icon: string; title: string; desc: string }) {
-  return (
-    <div className="bg-surface border border-border rounded-2xl p-6 space-y-3 hover:border-accent/20 transition-colors">
-      <div className="text-2xl" dangerouslySetInnerHTML={{ __html: icon }} />
-      <h3 className="font-semibold">{title}</h3>
-      <p className="text-sm text-muted leading-relaxed">{desc}</p>
+    <div className="p-6 sm:p-8 flex flex-col items-center justify-center gap-2 text-center">
+      {children}
+      <span className="text-xs sm:text-sm text-muted">{label}</span>
     </div>
-  );
-}
-
-function AppShell() {
-  const { wallet } = useWallet();
-  const [showDashboard, setShowDashboard] = useState(false);
-
-  return (
-    <>
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-background/80 backdrop-blur-xl border-b border-border">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button onClick={() => setShowDashboard(false)} className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-              <span className="text-lg font-bold tracking-tight">
-                Agent<span className="text-accent">Vault</span>
-              </span>
-            </button>
-            <span className="text-[10px] bg-accent/10 text-accent px-2 py-0.5 rounded-full font-medium">
-              devnet
-            </span>
-          </div>
-          <div className="flex items-center gap-4">
-            <a
-              href="https://github.com/abhinav-nav/agentvault"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-muted hover:text-foreground transition-colors hidden sm:block"
-            >
-              GitHub
-            </a>
-            {showDashboard ? (
-              <button
-                onClick={() => setShowDashboard(false)}
-                className="text-xs text-muted hover:text-foreground transition-colors"
-              >
-                Home
-              </button>
-            ) : (
-              <button
-                onClick={() => setShowDashboard(true)}
-                className="text-xs text-muted hover:text-accent transition-colors"
-              >
-                Dashboard
-              </button>
-            )}
-            <ConnectButton />
-          </div>
-        </div>
-      </header>
-
-      {/* Main */}
-      <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8">
-        {showDashboard ? (
-          <DemoDashboard />
-        ) : (
-          <LandingPage onLaunchDemo={() => setShowDashboard(true)} />
-        )}
-      </main>
-
-      {/* Footer */}
-      <footer className="border-t border-border py-8 mt-auto">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col gap-4 text-xs text-muted">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <SolanaMark />
-              <span>Built on Solana &middot; Program deployed on devnet</span>
-            </div>
-            <div className="flex items-center gap-4">
-              <a
-                href="https://github.com/abhinav-nav/agentvault"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors"
-              >
-                GitHub &#8599;
-              </a>
-              <a
-                href="/api/idl"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors"
-              >
-                IDL &#8599;
-              </a>
-              <a
-                href={`https://explorer.solana.com/address/${PROGRAM_ID}?cluster=devnet`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-foreground transition-colors"
-              >
-                Solana Explorer &#8599;
-              </a>
-            </div>
-          </div>
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 border-t border-border/50 pt-4">
-            <span>AgentVault &mdash; Colosseum Frontier Hackathon 2026</span>
-            <a
-              href={`https://explorer.solana.com/address/${PROGRAM_ID}?cluster=devnet`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-mono text-[11px] hover:text-accent transition-colors break-all"
-              title="Devnet program ID"
-            >
-              Program: {PROGRAM_ID}
-            </a>
-          </div>
-        </div>
-      </footer>
-    </>
-  );
-}
-
-export default function Home() {
-  return (
-    <WalletProvider>
-      <AppShell />
-    </WalletProvider>
   );
 }

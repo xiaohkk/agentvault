@@ -4,7 +4,7 @@ export const PROGRAM_ID = new PublicKey(
   "8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo"
 );
 
-// Devnet USDC (test mint for AgentVault demo)
+// USDC mint the AgentVault vaults are funded in.
 export const USDC_MINT = new PublicKey(
   "2PoHEJR4wmF9zbeiUDobjo786F7ny3Vv6ivBX7FPJHZj"
 );

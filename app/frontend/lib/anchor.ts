@@ -83,6 +83,8 @@ export async function addMember(
       creator: wallet.publicKey,
       team: teamPda,
       member: memberPda,
+      // `has_one = authority` on team: must equal team.authority (the creator).
+      authority: wallet.publicKey,
       systemProgram: PublicKey.default,
     } as any)
     .rpc();
@@ -104,6 +106,7 @@ export async function fundVault(
       team: teamPda,
       vault: vaultPda,
       creatorTokenAccount: creatorAta,
+      authority: wallet.publicKey,
       tokenProgram: TOKEN_PROGRAM_ID,
     } as any)
     .rpc();
@@ -132,6 +135,7 @@ export async function createMilestone(
       team: teamPda,
       member: memberPda,
       milestone: milestonePda,
+      authority: wallet.publicKey,
       systemProgram: PublicKey.default,
     } as any)
     .rpc();
@@ -182,7 +186,8 @@ export async function approveAndPay(
       member: memberPda,
       milestone: milestonePda,
       contributorTokenAccount: recipientAta,
-      receipt: receiptPda,
+      paymentRecord: receiptPda,
+      authority: wallet.publicKey,
       tokenProgram: TOKEN_PROGRAM_ID,
       systemProgram: PublicKey.default,
     } as any)
@@ -213,7 +218,8 @@ export async function directPay(
       vault: vaultPda,
       member: memberPda,
       contributorTokenAccount: recipientAta,
-      receipt: receiptPda,
+      paymentRecord: receiptPda,
+      authority: wallet.publicKey,
       tokenProgram: TOKEN_PROGRAM_ID,
       systemProgram: PublicKey.default,
     } as any)
@@ -234,6 +240,7 @@ export async function deactivateMember(
       creator: wallet.publicKey,
       team: teamPda,
       member: memberPda,
+      authority: wallet.publicKey,
     } as any)
     .rpc();
 }
@@ -281,6 +288,19 @@ export async function fetchVaultBalance(teamPda: PublicKey): Promise<number> {
   const [vaultPda] = findVaultPda(teamPda);
   try {
     const balance = await connection.getTokenAccountBalance(vaultPda);
+    return Number(balance.value.amount);
+  } catch {
+    return 0;
+  }
+}
+
+// USDC balance (raw units) held in the connected wallet's associated token
+// account. Returns 0 if the wallet has no USDC ATA yet.
+export async function fetchCreatorUsdcBalance(owner: PublicKey): Promise<number> {
+  const connection = new Connection(SOLANA_RPC, "confirmed");
+  const ata = getAssociatedTokenAddressSync(USDC_MINT, owner);
+  try {
+    const balance = await connection.getTokenAccountBalance(ata);
     return Number(balance.value.amount);
   } catch {
     return 0;

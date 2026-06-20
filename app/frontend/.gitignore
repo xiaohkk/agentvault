@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# throwaway local test scripts (on-chain e2e / simulation)
+_*.mjs
+
 # next.js
 /.next/
 /out/

@@ -218,6 +218,8 @@ export class AgentVault {
         creator: this.wallet.publicKey,
         team: teamPda,
         member: memberPda,
+        // `has_one = authority` on team: must equal team.authority (the creator).
+        authority: this.wallet.publicKey,
         systemProgram: PublicKey.default,
       })
       .signers([this.wallet])
@@ -242,6 +244,7 @@ export class AgentVault {
         team: teamPda,
         vault: vaultPda,
         creatorTokenAccount: creatorAta,
+        authority: this.wallet.publicKey,
         tokenProgram: TOKEN_PROGRAM_ID,
       })
       .signers([this.wallet])
@@ -291,7 +294,8 @@ export class AgentVault {
         vault: vaultPda,
         member: memberPda,
         contributorTokenAccount: recipientAta,
-        receipt: receiptPda,
+        paymentRecord: receiptPda,
+        authority: this.wallet.publicKey,
         tokenProgram: TOKEN_PROGRAM_ID,
         systemProgram: PublicKey.default,
       })
@@ -325,6 +329,7 @@ export class AgentVault {
         creator: this.wallet.publicKey,
         team: teamPda,
         member: memberPda,
+        authority: this.wallet.publicKey,
       })
       .signers([this.wallet])
       .rpc();

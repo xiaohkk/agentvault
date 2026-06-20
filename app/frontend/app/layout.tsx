@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { WalletProvider } from "./components/WalletProvider";
+import SmoothScroll from "./components/SmoothScroll";
+import Cursor from "./components/Cursor";
+import Navbar from "./components/Navbar";
+import SiteFooter from "./components/SiteFooter";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,9 +18,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AgentVault — Treasury Protocol for AI Agents on Solana",
+  title: "AgentVault — The kill switch layer for autonomous AI agents on Solana",
   description:
-    "Give your AI agents a USDC budget, set spending limits, and get on-chain receipts. Works with ElizaOS, Solana Agent Kit, x402/Pay.sh, and custom connectors.",
+    "Give your AI agents a USDC treasury with per-agent budget caps, an instant kill switch, and an on-chain receipt for every payment. Live on Solana.",
 };
 
 export default function RootLayout({
@@ -29,7 +34,14 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
-        {children}
+        <SmoothScroll>
+          <WalletProvider>
+            <Cursor />
+            <Navbar />
+            <main className="flex-1 w-full">{children}</main>
+            <SiteFooter />
+          </WalletProvider>
+        </SmoothScroll>
       </body>
     </html>
   );
