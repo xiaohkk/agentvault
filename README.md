@@ -3,7 +3,7 @@
 **A programmable USDC treasury, per-agent budgets, and a kill switch for autonomous AI agents on Solana.**
 
 [![Program on Solana Explorer](https://img.shields.io/badge/Devnet%20Program-Solana%20Explorer-9945FF)](https://explorer.solana.com/address/8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo?cluster=devnet)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000)](https://frontend-two-ebon-49.vercel.app)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Vercel-000000)](https://frontend-ten-theta-53.vercel.app)
 [![Network](https://img.shields.io/badge/Network-Solana%20Devnet-14F195)](https://explorer.solana.com/address/8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo?cluster=devnet)
 [![License](https://img.shields.io/badge/License-MIT-blue)](#license)
 
@@ -19,8 +19,8 @@ AI agents are increasingly autonomous — they browse, code, trade, and pay for 
 |---|---|
 | **Devnet Program ID** | `8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo` |
 | **Solana Explorer** | https://explorer.solana.com/address/8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo?cluster=devnet |
-| **Live Demo** | https://frontend-two-ebon-49.vercel.app |
-| **IDL endpoint** | https://frontend-two-ebon-49.vercel.app/api/idl |
+| **Live Demo** | https://frontend-ten-theta-53.vercel.app |
+| **IDL endpoint** | https://frontend-ten-theta-53.vercel.app/api/idl |
 
 > The program is deployed on **devnet only**. There is no mainnet deployment.
 
@@ -227,7 +227,7 @@ agentvault/
 
 ## Status
 
-Live on **Solana devnet**. The program is deployed at `8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo`, the SDK and CLI are functional, and the [live demo](https://frontend-two-ebon-49.vercel.app) exercises the full flow (create vault, register agent, fund, pay, kill switch) against devnet. There is no mainnet deployment and no token.
+Live on **Solana devnet**. The program is deployed at `8g5hMx6AwTUFCrKwuaCfDY468qE4bbHiw8BvdiepUJdo`, the SDK and CLI are functional, and the [live demo](https://frontend-ten-theta-53.vercel.app) exercises the full flow (create vault, register agent, fund, pay, kill switch) against devnet. There is no mainnet deployment and no token.
 
 ## License
 
